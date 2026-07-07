@@ -1,0 +1,812 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>Valorador de Embudos de Venta</title>
+<style>
+  :root {
+    --bg: #f1f2f6;
+    --bg-card: #ffffff;
+    --bg-sunken: #e8eaf0;
+    --text: #1b1e27;
+    --text-muted: #5b606f;
+    --border: #dde0e8;
+
+    --accent: #b8621f;
+    --accent-ink: #7a3f14;
+    --accent-tint: #f3ddc4;
+
+    --structure: #2f6f68;
+    --structure-ink: #1f4d47;
+    --structure-tint: #d9ebe8;
+
+    --success: #1f7a41;
+    --success-tint: #dcf0e2;
+    --warning: #93590f;
+    --warning-tint: #f6e6c8;
+    --critical: #a13330;
+    --critical-tint: #f6dcda;
+
+    --radius: 10px;
+    --font-display: Georgia, "Iowan Old Style", "Palatino Linotype", "URW Palladio", serif;
+    --font-ui: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+    --font-data: ui-monospace, "SF Mono", "Cascadia Mono", Consolas, "Liberation Mono", monospace;
+  }
+
+  :root[data-theme="dark"] {
+    --bg: #14161d;
+    --bg-card: #1c1f28;
+    --bg-sunken: #10121820;
+    --text: #eceef3;
+    --text-muted: #a2a7b8;
+    --border: #2c303d;
+
+    --accent: #dd913f;
+    --accent-ink: #f0b876;
+    --accent-tint: #3a2c1a;
+
+    --structure: #5fb3a8;
+    --structure-ink: #8fd0c6;
+    --structure-tint: #1a2d2b;
+
+    --success: #4fc178;
+    --success-tint: #16281d;
+    --warning: #dcac4d;
+    --warning-tint: #2e2513;
+    --critical: #e0716d;
+    --critical-tint: #2e1817;
+  }
+
+  @media (prefers-color-scheme: dark) {
+    :root:not([data-theme="light"]) {
+      --bg: #14161d;
+      --bg-card: #1c1f28;
+      --bg-sunken: #10121820;
+      --text: #eceef3;
+      --text-muted: #a2a7b8;
+      --border: #2c303d;
+
+      --accent: #dd913f;
+      --accent-ink: #f0b876;
+      --accent-tint: #3a2c1a;
+
+      --structure: #5fb3a8;
+      --structure-ink: #8fd0c6;
+      --structure-tint: #1a2d2b;
+
+      --success: #4fc178;
+      --success-tint: #16281d;
+      --warning: #dcac4d;
+      --warning-tint: #2e2513;
+      --critical: #e0716d;
+      --critical-tint: #2e1817;
+    }
+  }
+
+  * { box-sizing: border-box; }
+  html, body { margin: 0; padding: 0; }
+  body {
+    background: var(--bg);
+    color: var(--text);
+    font-family: var(--font-ui);
+    line-height: 1.5;
+    -webkit-font-smoothing: antialiased;
+  }
+
+  a { color: var(--accent-ink); }
+
+  .wrap {
+    max-width: 1180px;
+    margin: 0 auto;
+    padding: clamp(20px, 4vw, 56px) clamp(16px, 4vw, 32px) 80px;
+  }
+
+  header.hero {
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+    margin-bottom: clamp(28px, 5vw, 44px);
+    max-width: 760px;
+  }
+
+  .eyebrow {
+    font-family: var(--font-ui);
+    font-size: 0.72rem;
+    font-weight: 600;
+    letter-spacing: 0.14em;
+    text-transform: uppercase;
+    color: var(--structure-ink);
+  }
+
+  h1 {
+    font-family: var(--font-display);
+    font-size: clamp(1.9rem, 3.2vw, 2.6rem);
+    font-weight: 600;
+    margin: 0;
+    text-wrap: balance;
+    letter-spacing: -0.01em;
+  }
+
+  .lede {
+    font-size: 1.02rem;
+    color: var(--text-muted);
+    max-width: 62ch;
+    margin: 0;
+  }
+
+  .layout {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) 340px;
+    gap: clamp(20px, 3vw, 40px);
+    align-items: start;
+  }
+
+  @media (max-width: 900px) {
+    .layout { grid-template-columns: 1fr; }
+    aside.results { position: static !important; }
+  }
+
+  /* ---- Questionnaire ---- */
+
+  .stages {
+    display: flex;
+    flex-direction: column;
+    gap: 20px;
+  }
+
+  .stage {
+    background: var(--bg-card);
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    padding: clamp(18px, 3vw, 26px) clamp(18px, 3vw, 30px);
+    width: 100%;
+    margin: 0 auto;
+    transition: max-width 0.2s ease;
+  }
+
+  /* funnel motif: each stage narrows slightly, mirroring leads narrowing as they qualify */
+  .stage[data-n="1"] { max-width: 100%; }
+  .stage[data-n="2"] { max-width: 95%; }
+  .stage[data-n="3"] { max-width: 90%; }
+  .stage[data-n="4"] { max-width: 85%; }
+  .stage[data-n="5"] { max-width: 80%; }
+  .stage[data-n="6"] { max-width: 75%; }
+  @media (max-width: 700px) {
+    .stage[data-n] { max-width: 100%; }
+  }
+
+  .stage-head {
+    display: flex;
+    align-items: baseline;
+    gap: 10px;
+    margin-bottom: 4px;
+    flex-wrap: wrap;
+  }
+
+  .stage-num {
+    font-family: var(--font-data);
+    font-size: 0.78rem;
+    color: var(--structure-ink);
+    font-weight: 600;
+  }
+
+  .stage h2 {
+    font-family: var(--font-display);
+    font-size: 1.28rem;
+    font-weight: 600;
+    margin: 0;
+  }
+
+  .stage p.desc {
+    color: var(--text-muted);
+    font-size: 0.92rem;
+    margin: 4px 0 18px;
+    max-width: 60ch;
+  }
+
+  .statement {
+    padding: 14px 0;
+    border-top: 1px solid var(--border);
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+  }
+  .statement:first-of-type { border-top: none; padding-top: 0; }
+
+  .statement p {
+    margin: 0;
+    font-size: 0.96rem;
+  }
+
+  .scale {
+    display: flex;
+    gap: 6px;
+    flex-wrap: wrap;
+  }
+
+  .scale label {
+    position: relative;
+  }
+
+  .scale input {
+    position: absolute;
+    opacity: 0;
+    inset: 0;
+    cursor: pointer;
+  }
+
+  .scale span {
+    display: block;
+    font-family: var(--font-ui);
+    font-size: 0.78rem;
+    padding: 7px 12px;
+    border-radius: 999px;
+    border: 1px solid var(--border);
+    color: var(--text-muted);
+    background: var(--bg-sunken);
+    white-space: nowrap;
+    transition: background 0.15s ease, color 0.15s ease, border-color 0.15s ease;
+  }
+
+  .scale input:checked + span {
+    background: var(--accent);
+    border-color: var(--accent);
+    color: #fff2e4;
+  }
+  :root[data-theme="light"] .scale input:checked + span,
+  :root:not([data-theme="dark"]) .scale input:checked + span { color: #fff8f0; }
+
+  .scale input:focus-visible + span {
+    outline: 2px solid var(--accent-ink);
+    outline-offset: 2px;
+  }
+
+  .scale label:hover span { border-color: var(--accent); }
+
+  /* ---- Results panel ---- */
+
+  aside.results {
+    position: sticky;
+    top: 20px;
+    background: var(--bg-card);
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    padding: 22px;
+    display: flex;
+    flex-direction: column;
+    gap: 18px;
+  }
+
+  .results h2 {
+    font-family: var(--font-display);
+    font-size: 1.15rem;
+    margin: 0;
+  }
+
+  .progress-line {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    font-size: 0.78rem;
+    color: var(--text-muted);
+    font-family: var(--font-data);
+    font-variant-numeric: tabular-nums;
+  }
+
+  .progress-track {
+    height: 4px;
+    border-radius: 2px;
+    background: var(--bg-sunken);
+    overflow: hidden;
+  }
+  .progress-fill {
+    height: 100%;
+    background: var(--structure);
+    border-radius: 2px;
+    transition: width 0.25s ease;
+  }
+
+  .gauge-wrap {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 4px;
+    padding: 6px 0 2px;
+  }
+
+  .gauge-score {
+    font-family: var(--font-data);
+    font-size: 2.4rem;
+    font-weight: 600;
+    font-variant-numeric: tabular-nums;
+    margin-top: -64px;
+  }
+  .gauge-score sup { font-size: 1.1rem; font-weight: 500; color: var(--text-muted); }
+
+  .gauge-level {
+    font-family: var(--font-ui);
+    font-size: 0.85rem;
+    font-weight: 600;
+    padding: 4px 12px;
+    border-radius: 999px;
+    margin-top: 6px;
+  }
+
+  .cat-rows { display: flex; flex-direction: column; gap: 10px; }
+
+  .cat-row { display: flex; flex-direction: column; gap: 4px; }
+
+  .cat-row-top {
+    display: flex;
+    justify-content: space-between;
+    font-size: 0.8rem;
+  }
+  .cat-row-top .name { color: var(--text); }
+  .cat-row-top .pct { font-family: var(--font-data); color: var(--text-muted); font-variant-numeric: tabular-nums; }
+
+  .bar-track {
+    height: 7px;
+    border-radius: 4px;
+    background: var(--bg-sunken);
+    overflow: hidden;
+  }
+  .bar-fill {
+    height: 100%;
+    border-radius: 4px;
+    transition: width 0.25s ease, background 0.25s ease;
+  }
+
+  .diagnosis {
+    border-top: 1px solid var(--border);
+    padding-top: 14px;
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+  }
+
+  .diagnosis h3 {
+    font-family: var(--font-ui);
+    font-size: 0.72rem;
+    letter-spacing: 0.1em;
+    text-transform: uppercase;
+    color: var(--text-muted);
+    margin: 0;
+  }
+
+  .rec {
+    font-size: 0.85rem;
+    border-left: 3px solid var(--critical);
+    padding-left: 10px;
+    background: var(--critical-tint);
+    border-radius: 0 6px 6px 0;
+    padding: 8px 10px;
+  }
+  .rec strong { display: block; font-size: 0.82rem; margin-bottom: 2px; }
+  .rec.strength { border-left-color: var(--success); background: var(--success-tint); }
+
+  .empty-note {
+    font-size: 0.85rem;
+    color: var(--text-muted);
+    font-style: italic;
+  }
+
+  .actions {
+    display: flex;
+    gap: 10px;
+    padding-top: 4px;
+  }
+
+  button {
+    font-family: var(--font-ui);
+    font-size: 0.82rem;
+    font-weight: 600;
+    padding: 9px 14px;
+    border-radius: 7px;
+    border: 1px solid var(--border);
+    background: var(--bg-sunken);
+    color: var(--text);
+    cursor: pointer;
+    flex: 1;
+  }
+  button.primary {
+    background: var(--accent);
+    border-color: var(--accent);
+    color: #fff8f0;
+  }
+  button:hover { filter: brightness(1.05); }
+  button:focus-visible { outline: 2px solid var(--accent-ink); outline-offset: 2px; }
+
+  footer.note {
+    max-width: 62ch;
+    margin: 40px auto 0;
+    font-size: 0.8rem;
+    color: var(--text-muted);
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    * { transition: none !important; }
+  }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header class="hero">
+    <span class="eyebrow">Diagnóstico de madurez comercial</span>
+    <h1>Valorador de embudos de venta</h1>
+    <p class="lede">
+      Puntúa cada afirmación de 0 (no existe) a 4 (optimizado) para las seis etapas del embudo,
+      de la atracción al cierre y la fidelización. Al terminar verás una puntuación global,
+      el punto exacto donde se está perdiendo más valor y qué reforzar primero.
+    </p>
+  </header>
+
+  <div class="layout">
+    <main>
+      <form id="funnel-form">
+        <div class="stages" id="stages"></div>
+      </form>
+    </main>
+
+    <aside class="results" id="results-panel">
+      <div>
+        <div class="progress-line">
+          <span id="progress-label">0 / 24 respondidas</span>
+        </div>
+        <div class="progress-track"><div class="progress-fill" id="progress-fill" style="width:0%"></div></div>
+      </div>
+
+      <div class="gauge-wrap">
+        <svg id="gauge" width="180" height="110" viewBox="0 0 180 110">
+          <path d="M 14 100 A 76 76 0 0 1 166 100" fill="none" stroke="var(--bg-sunken)" stroke-width="14" stroke-linecap="round"/>
+          <path id="gauge-fill" d="M 14 100 A 76 76 0 0 1 166 100" fill="none" stroke="var(--structure)" stroke-width="14" stroke-linecap="round" stroke-dasharray="0 239" />
+        </svg>
+        <div class="gauge-score" id="gauge-score">0<sup>%</sup></div>
+        <div class="gauge-level" id="gauge-level">Sin datos</div>
+      </div>
+
+      <div class="cat-rows" id="cat-rows"></div>
+
+      <div class="diagnosis">
+        <h3>Diagnóstico</h3>
+        <div id="diagnosis-body">
+          <p class="empty-note">Responde el cuestionario para ver tus puntos fuertes y las etapas que más valor te están costando.</p>
+        </div>
+      </div>
+
+      <div class="actions">
+        <button type="button" id="btn-reset">Reiniciar</button>
+        <button type="button" id="btn-export" class="primary">Descargar informe</button>
+      </div>
+    </aside>
+  </div>
+
+  <footer class="note">
+    Los datos se guardan solo en este navegador (localStorage): nada se envía a ningún servidor.
+  </footer>
+</div>
+
+<script>
+(function () {
+  "use strict";
+
+  var SCALE_LABELS = ["No existe", "Inicial", "En desarrollo", "Consolidado", "Optimizado"];
+
+  var CATEGORIES = [
+    {
+      id: "atraccion",
+      name: "Atracción y generación de leads",
+      desc: "Cómo entran desconocidos al embudo y se convierten en contactos potenciales.",
+      statements: [
+        "Tenemos definido con claridad nuestro cliente ideal para este embudo.",
+        "Contamos con canales de captación activos y constantes (SEO, anuncios, redes, referidos, eventos).",
+        "Medimos cuántos contactos nuevos entran cada mes por cada canal.",
+        "Existe una oferta de entrada (contenido gratuito, prueba, diagnóstico) que atrae al cliente ideal."
+      ],
+      recommendation: "El embudo tiene poca entrada de contactos nuevos o no sabes de dónde vienen. Define primero el cliente ideal y un único canal de captación que puedas medir antes de sumar más."
+    },
+    {
+      id: "captacion",
+      name: "Captación y cualificación",
+      desc: "Qué ocurre en el momento exacto en que alguien deja sus datos de contacto.",
+      statements: [
+        "Existe un proceso claro para capturar los datos de contacto (nombre, email, teléfono).",
+        "Cualificamos los contactos: sabemos cuáles tienen más probabilidad de compra.",
+        "Respondemos a los contactos nuevos en menos de 24 horas.",
+        "Todo contacto queda registrado en un CRM o sistema, con su estado actualizado."
+      ],
+      recommendation: "Los contactos se capturan pero se pierden o tardan en atenderse. Fija un tiempo máximo de primera respuesta y un lugar único donde quede registrado cada contacto."
+    },
+    {
+      id: "nutricion",
+      name: "Nutrición del contacto (nurturing)",
+      desc: "El acompañamiento entre el primer contacto y el momento de decidir.",
+      statements: [
+        "Existe una secuencia de seguimiento (email, WhatsApp, llamadas) tras el primer contacto.",
+        "El contenido de seguimiento aporta valor antes de intentar vender.",
+        "Hay un calendario o automatización que evita que los contactos se enfríen sin seguimiento.",
+        "Segmentamos la comunicación según el interés o la etapa de cada contacto."
+      ],
+      recommendation: "Los contactos se enfrían entre el primer interés y la decisión de compra. Monta una secuencia mínima de 3-4 mensajes de valor antes de proponer la venta."
+    },
+    {
+      id: "conversion",
+      name: "Conversión y cierre",
+      desc: "El proceso que convierte una oportunidad cualificada en una venta.",
+      statements: [
+        "Existe un guion o proceso claro de venta o cierre (llamada, visita, propuesta).",
+        "Gestionamos las objeciones de forma sistemática, con respuestas ya preparadas.",
+        "Conocemos y medimos nuestra tasa de conversión de contacto a cliente.",
+        "El proceso de pago o contratación es simple y sin fricciones para el cliente."
+      ],
+      recommendation: "Llegan oportunidades pero se pierden en el cierre. Escribe un guion de cierre con las 3 objeciones más frecuentes y sus respuestas, y mide la tasa de conversión cada mes."
+    },
+    {
+      id: "fidelizacion",
+      name: "Fidelización y referidos",
+      desc: "Lo que ocurre después de la primera venta.",
+      statements: [
+        "Existe un proceso definido de bienvenida para el nuevo cliente.",
+        "Hacemos seguimiento post-venta (satisfacción, renovación, venta adicional).",
+        "Pedimos activamente referidos o reseñas a los clientes satisfechos.",
+        "Medimos la tasa de recurrencia o retención de clientes."
+      ],
+      recommendation: "El embudo depende solo de clientes nuevos y no aprovecha a los que ya confían en ti. Añade un único gesto sistemático post-venta: pedir reseña o referido a cada cliente satisfecho."
+    },
+    {
+      id: "medicion",
+      name: "Medición y optimización",
+      desc: "La capacidad de ver el embudo entero y mejorarlo con datos.",
+      statements: [
+        "Tenemos definidos los indicadores de cada etapa (visitas, contactos, oportunidades, ventas).",
+        "Revisamos estos datos con una periodicidad fija (semanal o mensual).",
+        "Hacemos pruebas o cambios deliberados para mejorar las tasas de conversión.",
+        "Podemos calcular cuánto vale un contacto o un cliente para el negocio."
+      ],
+      recommendation: "El embudo funciona a ciegas: sin indicadores no se puede saber qué mejorar. Elige un único número que revisar cada semana (por ejemplo, la tasa de contacto a venta)."
+    }
+  ];
+
+  var STORAGE_KEY = "funnel-valuation-v1";
+
+  function buildForm() {
+    var container = document.getElementById("stages");
+    CATEGORIES.forEach(function (cat, ci) {
+      var stage = document.createElement("div");
+      stage.className = "stage";
+      stage.setAttribute("data-n", ci + 1);
+
+      var head = document.createElement("div");
+      head.className = "stage-head";
+      head.innerHTML = '<span class="stage-num">Etapa ' + (ci + 1) + ' / 6</span>';
+      var h2 = document.createElement("h2");
+      h2.textContent = cat.name;
+      stage.appendChild(head);
+      stage.appendChild(h2);
+
+      var desc = document.createElement("p");
+      desc.className = "desc";
+      desc.textContent = cat.desc;
+      stage.appendChild(desc);
+
+      cat.statements.forEach(function (text, si) {
+        var row = document.createElement("div");
+        row.className = "statement";
+
+        var p = document.createElement("p");
+        p.textContent = text;
+        row.appendChild(p);
+
+        var scale = document.createElement("div");
+        scale.className = "scale";
+        var name = cat.id + "_" + si;
+        for (var v = 0; v <= 4; v++) {
+          var label = document.createElement("label");
+          var input = document.createElement("input");
+          input.type = "radio";
+          input.name = name;
+          input.value = v;
+          input.addEventListener("change", recalc);
+          var span = document.createElement("span");
+          span.textContent = v + " · " + SCALE_LABELS[v];
+          label.appendChild(input);
+          label.appendChild(span);
+          scale.appendChild(label);
+        }
+        row.appendChild(scale);
+        stage.appendChild(row);
+      });
+
+      container.appendChild(stage);
+    });
+  }
+
+  function buildResultsRows() {
+    var wrap = document.getElementById("cat-rows");
+    CATEGORIES.forEach(function (cat) {
+      var row = document.createElement("div");
+      row.className = "cat-row";
+      row.innerHTML =
+        '<div class="cat-row-top"><span class="name">' + cat.name + '</span>' +
+        '<span class="pct" id="pct-' + cat.id + '">—</span></div>' +
+        '<div class="bar-track"><div class="bar-fill" id="bar-' + cat.id + '" style="width:0%; background:var(--border);"></div></div>';
+      wrap.appendChild(row);
+    });
+  }
+
+  function levelFor(pct) {
+    if (pct <= 20) return { label: "Embudo inexistente o muy débil", color: "var(--critical)" };
+    if (pct <= 40) return { label: "Embudo incipiente", color: "var(--critical)" };
+    if (pct <= 60) return { label: "Embudo en desarrollo", color: "var(--warning)" };
+    if (pct <= 80) return { label: "Embudo consolidado", color: "var(--structure)" };
+    return { label: "Embudo optimizado", color: "var(--success)" };
+  }
+
+  function barColor(pct) {
+    if (pct < 50) return "var(--critical)";
+    if (pct < 75) return "var(--warning)";
+    return "var(--success)";
+  }
+
+  function readAnswers() {
+    var answers = {};
+    var answeredCount = 0;
+    CATEGORIES.forEach(function (cat) {
+      cat.statements.forEach(function (_, si) {
+        var name = cat.id + "_" + si;
+        var checked = document.querySelector('input[name="' + name + '"]:checked');
+        if (checked) {
+          answers[name] = parseInt(checked.value, 10);
+          answeredCount++;
+        }
+      });
+    });
+    return { answers: answers, answeredCount: answeredCount };
+  }
+
+  function recalc() {
+    var data = readAnswers();
+    var answers = data.answers;
+    var total = CATEGORIES.length * 4;
+    var maxAnswers = total;
+
+    document.getElementById("progress-label").textContent = data.answeredCount + " / " + maxAnswers + " respondidas";
+    document.getElementById("progress-fill").style.width = (data.answeredCount / maxAnswers * 100) + "%";
+
+    var catScores = {};
+    var sumPct = 0;
+    CATEGORIES.forEach(function (cat) {
+      var sum = 0;
+      cat.statements.forEach(function (_, si) {
+        var v = answers[cat.id + "_" + si];
+        sum += (typeof v === "number") ? v : 0;
+      });
+      var pct = Math.round((sum / 16) * 100);
+      catScores[cat.id] = pct;
+      sumPct += pct;
+
+      var pctEl = document.getElementById("pct-" + cat.id);
+      var barEl = document.getElementById("bar-" + cat.id);
+      pctEl.textContent = pct + "%";
+      barEl.style.width = pct + "%";
+      barEl.style.background = barColor(pct);
+    });
+
+    var overall = Math.round(sumPct / CATEGORIES.length);
+    document.getElementById("gauge-score").innerHTML = overall + "<sup>%</sup>";
+
+    var lvl = levelFor(overall);
+    var lvlEl = document.getElementById("gauge-level");
+    lvlEl.textContent = lvl.label;
+    lvlEl.style.background = "transparent";
+    lvlEl.style.color = lvl.color;
+    lvlEl.style.border = "1px solid " + lvl.color;
+
+    var circumference = 239;
+    var dash = Math.max(0, Math.min(1, overall / 100)) * circumference;
+    var gaugeFill = document.getElementById("gauge-fill");
+    gaugeFill.setAttribute("stroke-dasharray", dash + " " + circumference);
+    gaugeFill.setAttribute("stroke", lvl.color);
+
+    renderDiagnosis(catScores, data.answeredCount);
+    saveState(answers);
+
+    return { catScores: catScores, overall: overall };
+  }
+
+  function renderDiagnosis(catScores, answeredCount) {
+    var body = document.getElementById("diagnosis-body");
+    if (answeredCount === 0) {
+      body.innerHTML = '<p class="empty-note">Responde el cuestionario para ver tus puntos fuertes y las etapas que más valor te están costando.</p>';
+      return;
+    }
+
+    var weak = CATEGORIES.filter(function (c) { return catScores[c.id] < 50; })
+      .sort(function (a, b) { return catScores[a.id] - catScores[b.id]; });
+    var strong = CATEGORIES.filter(function (c) { return catScores[c.id] >= 75; });
+
+    var html = "";
+    if (weak.length) {
+      html += weak.slice(0, 2).map(function (c) {
+        return '<div class="rec"><strong>' + c.name + ' · ' + catScores[c.id] + '%</strong>' + c.recommendation + '</div>';
+      }).join("");
+    }
+    if (strong.length) {
+      html += '<div class="rec strength"><strong>Punto fuerte: ' + strong.map(function(c){return c.name;}).join(", ") + '</strong>Mantén el nivel: es la base sobre la que puedes escalar el resto del embudo.</div>';
+    }
+    if (!weak.length && !strong.length) {
+      html = '<p class="empty-note">Sigue respondiendo para obtener un diagnóstico por etapa.</p>';
+    }
+    body.innerHTML = html;
+  }
+
+  function saveState(answers) {
+    try {
+      localStorage.setItem(STORAGE_KEY, JSON.stringify(answers));
+    } catch (e) { /* localStorage unavailable, ignore */ }
+  }
+
+  function loadState() {
+    var raw;
+    try {
+      raw = localStorage.getItem(STORAGE_KEY);
+    } catch (e) {
+      return;
+    }
+    if (!raw) return;
+    var answers;
+    try {
+      answers = JSON.parse(raw);
+    } catch (e) {
+      return;
+    }
+    Object.keys(answers).forEach(function (name) {
+      var input = document.querySelector('input[name="' + name + '"][value="' + answers[name] + '"]');
+      if (input) input.checked = true;
+    });
+  }
+
+  function exportReport() {
+    var result = recalc();
+    var lines = [];
+    lines.push("INFORME DE VALORACIÓN DEL EMBUDO DE VENTAS");
+    lines.push("Puntuación global: " + result.overall + "% — " + levelFor(result.overall).label);
+    lines.push("");
+    CATEGORIES.forEach(function (cat) {
+      var pct = result.catScores[cat.id];
+      lines.push(cat.name + ": " + pct + "%");
+      if (pct < 50) lines.push("  Recomendación: " + cat.recommendation);
+    });
+    lines.push("");
+    lines.push("Generado el " + new Date().toLocaleDateString("es-ES"));
+
+    var blob = new Blob([lines.join("\n")], { type: "text/plain;charset=utf-8" });
+    var url = URL.createObjectURL(blob);
+    var a = document.createElement("a");
+    a.href = url;
+    a.download = "informe-embudo-ventas.txt";
+    document.body.appendChild(a);
+    a.click();
+    document.body.removeChild(a);
+    URL.revokeObjectURL(url);
+  }
+
+  function resetAll() {
+    document.querySelectorAll('#funnel-form input[type="radio"]').forEach(function (input) {
+      input.checked = false;
+    });
+    try { localStorage.removeItem(STORAGE_KEY); } catch (e) { /* ignore */ }
+    recalc();
+  }
+
+  buildForm();
+  buildResultsRows();
+  loadState();
+  recalc();
+
+  document.getElementById("btn-export").addEventListener("click", exportReport);
+  document.getElementById("btn-reset").addEventListener("click", resetAll);
+})();
+</script>
+</body>
+</html>
