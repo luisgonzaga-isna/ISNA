@@ -42,4 +42,10 @@ if [ -f "$CLAUDE_PROJECT_DIR/Cargo.toml" ]; then
   cargo fetch
 fi
 
+# Instagram skills: keep ~/.claude/instagram (voice, plan, swipe, log) inside the repo
+mkdir -p "$HOME/.claude"
+if [ ! -e "$HOME/.claude/instagram" ]; then
+  ln -s "$CLAUDE_PROJECT_DIR/.claude/instagram" "$HOME/.claude/instagram"
+fi
+
 echo "Session start hook completed."
